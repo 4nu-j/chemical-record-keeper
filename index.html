@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ChemKeeper — Autonomous Chemical Record System</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg:        #0d1117;
+    --surface:   #161b22;
+    --surface2:  #1f2937;
+    --border:    #30363d;
+    --accent:    #00d4aa;
+    --accent2:   #ff6b35;
+    --warn:      #ffd60a;
+    --danger:    #ff4757;
+    --text:      #e6edf3;
+    --muted:     #7d8590;
+    --font-mono: 'Space Mono', monospace;
+    --font-body: 'DM Sans', sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 16px; scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font-body); min-height: 100vh; }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ── AUTH PAGE ── */
+  #auth-page {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 2rem;
+    background: radial-gradient(ellipse 80% 60% at 50% -10%, rgba(0,212,170,.15), transparent);
+  }
+  .auth-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 3rem 2.5rem; width: 100%; max-width: 420px;
+    box-shadow: 0 24px 64px rgba(0,0,0,.6);
+    animation: fadeUp .5s ease;
+  }
+  .auth-logo { font-family: var(--font-mono); font-size: 1.1rem; color: var(--accent); margin-bottom: .5rem; }
+  .auth-title { font-size: 1.8rem; font-weight: 600; margin-bottom: .4rem; }
+  .auth-sub   { color: var(--muted); font-size: .9rem; margin-bottom: 2rem; }
+
+  /* ── LAYOUT ── */
+  #app { display: none; }
+  .layout { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    background: var(--surface); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; padding: 1.5rem 0; position: sticky; top: 0; height: 100vh;
+  }
+  .sidebar-logo {
+    font-family: var(--font-mono); font-size: .85rem; color: var(--accent);
+    padding: 0 1.5rem 1.5rem; border-bottom: 1px solid var(--border);
+    line-height: 1.4;
+  }
+  .sidebar-logo span { display: block; font-size: 1.1rem; color: var(--text); font-weight: 700; }
+  .nav { flex: 1; padding: 1rem 0; }
+  .nav-item {
+    display: flex; align-items: center; gap: .75rem; padding: .7rem 1.5rem;
+    color: var(--muted); cursor: pointer; font-size: .9rem; border-left: 3px solid transparent;
+    transition: all .15s;
+  }
+  .nav-item:hover { color: var(--text); background: rgba(255,255,255,.04); }
+  .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(0,212,170,.06); }
+  .nav-item .icon { font-size: 1.1rem; width: 20px; text-align: center; }
+  .sidebar-footer { padding: 1rem 1.5rem; border-top: 1px solid var(--border); }
+  .user-chip {
+    display: flex; align-items: center; gap: .75rem; background: var(--surface2);
+    border-radius: 10px; padding: .6rem .9rem;
+  }
+  .user-avatar {
+    width: 32px; height: 32px; border-radius: 50%; background: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono); font-size: .75rem; color: var(--bg); font-weight: 700; flex-shrink: 0;
+  }
+  .user-info { min-width: 0; }
+  .user-name  { font-size: .85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .user-role  { font-size: .7rem; color: var(--accent); font-family: var(--font-mono); }
+
+  /* ── MAIN ── */
+  .main { overflow-y: auto; }
+  .topbar {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(13,17,23,.9); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1rem 2rem;
+  }
+  .topbar-title { font-size: 1.1rem; font-weight: 600; }
+  .notif-btn {
+    position: relative; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; width: 38px; height: 38px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-size: 1rem;
+    color: var(--muted); transition: all .15s;
+  }
+  .notif-btn:hover { color: var(--text); border-color: var(--accent); }
+  .notif-badge {
+    position: absolute; top: -4px; right: -4px;
+    background: var(--danger); color: #fff; font-size: .6rem; font-weight: 700;
+    border-radius: 10px; min-width: 18px; height: 18px;
+    display: flex; align-items: center; justify-content: center; padding: 0 4px;
+  }
+  .content { padding: 2rem; }
+
+  /* ── PAGES ── */
+  .page { display: none; }
+  .page.active { display: block; animation: fadeIn .2s ease; }
+
+  /* ── STAT CARDS ── */
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); gap: 1rem; margin-bottom: 2rem; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 1.25rem 1.5rem; transition: transform .15s, border-color .15s;
+  }
+  .stat-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .stat-label { font-size: .75rem; color: var(--muted); font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .05em; margin-bottom: .5rem; }
+  .stat-value { font-size: 2rem; font-weight: 700; font-family: var(--font-mono); }
+  .stat-value.accent  { color: var(--accent); }
+  .stat-value.warn    { color: var(--warn); }
+  .stat-value.danger  { color: var(--danger); }
+  .stat-value.accent2 { color: var(--accent2); }
+
+  /* ── TABLE ── */
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    margin-bottom: 1.5rem; overflow: hidden;
+  }
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1.1rem 1.5rem; border-bottom: 1px solid var(--border);
+  }
+  .card-title { font-size: .95rem; font-weight: 600; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+  th { color: var(--muted); font-family: var(--font-mono); font-size: .7rem; text-transform: uppercase;
+       letter-spacing: .05em; padding: .75rem 1.25rem; text-align: left; background: var(--surface2); }
+  td { padding: .7rem 1.25rem; border-top: 1px solid var(--border); vertical-align: middle; }
+  tr:hover td { background: rgba(255,255,255,.02); }
+
+  /* ── BADGES ── */
+  .badge {
+    display: inline-flex; align-items: center; gap: .3rem;
+    padding: .2rem .6rem; border-radius: 6px; font-size: .7rem;
+    font-family: var(--font-mono); font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+  }
+  .badge-ok      { background: rgba(0,212,170,.15); color: var(--accent); }
+  .badge-low     { background: rgba(255,214,10,.15); color: var(--warn); }
+  .badge-danger  { background: rgba(255,71,87,.15);  color: var(--danger); }
+  .badge-info    { background: rgba(255,107,53,.15); color: var(--accent2); }
+  .badge-corrosive  { background: rgba(255,107,53,.15); color: var(--accent2); }
+  .badge-flammable  { background: rgba(255,214,10,.15); color: var(--warn); }
+  .badge-toxic      { background: rgba(255,71,87,.15);  color: var(--danger); }
+  .badge-oxidizer   { background: rgba(100,180,255,.15); color: #64b4ff; }
+  .badge-none       { background: rgba(125,133,144,.15); color: var(--muted); }
+  .badge-explosive  { background: rgba(255,71,87,.2); color: var(--danger); }
+  .badge-biological { background: rgba(0,212,170,.12); color: var(--accent); }
+
+  /* ── FORMS ── */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .form-group { display: flex; flex-direction: column; gap: .4rem; }
+  .form-group.full { grid-column: 1 / -1; }
+  label { font-size: .8rem; color: var(--muted); font-family: var(--font-mono); }
+  input, select, textarea {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text); padding: .6rem .9rem; font-size: .9rem; font-family: var(--font-body);
+    transition: border-color .15s; width: 100%;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,212,170,.1);
+  }
+  select option { background: var(--surface2); }
+
+  /* ── BUTTONS ── */
+  .btn {
+    display: inline-flex; align-items: center; gap: .5rem;
+    padding: .55rem 1.2rem; border-radius: 8px; border: none;
+    font-size: .875rem; font-weight: 500; cursor: pointer; transition: all .15s;
+  }
+  .btn-primary   { background: var(--accent);  color: var(--bg); }
+  .btn-primary:hover { filter: brightness(1.1); }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--accent); }
+  .btn-danger    { background: rgba(255,71,87,.15); color: var(--danger); border: 1px solid var(--danger); }
+  .btn-danger:hover { background: rgba(255,71,87,.25); }
+  .btn-sm { padding: .35rem .75rem; font-size: .8rem; }
+
+  /* ── MODAL ── */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 100;
+    align-items: center; justify-content: center; padding: 1rem;
+  }
+  .modal-overlay.open { display: flex; animation: fadeIn .15s ease; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto;
+    box-shadow: 0 32px 80px rgba(0,0,0,.7); animation: slideUp .2s ease;
+  }
+  .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border); }
+  .modal-title  { font-size: 1rem; font-weight: 600; }
+  .modal-close  { background: none; border: none; color: var(--muted); font-size: 1.2rem; cursor: pointer; padding: .2rem .4rem; border-radius: 4px; }
+  .modal-close:hover { color: var(--text); background: var(--surface2); }
+  .modal-body   { padding: 1.5rem; }
+  .modal-footer { display: flex; gap: .75rem; justify-content: flex-end; padding: 1rem 1.5rem; border-top: 1px solid var(--border); }
+
+  /* ── TOAST ── */
+  #toast-container { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 200; display: flex; flex-direction: column; gap: .5rem; }
+  .toast {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: .75rem 1rem; font-size: .875rem; min-width: 260px;
+    display: flex; align-items: center; gap: .75rem;
+    box-shadow: 0 8px 24px rgba(0,0,0,.5);
+    animation: slideInRight .25s ease;
+  }
+  .toast.success { border-color: var(--accent);  }
+  .toast.error   { border-color: var(--danger); }
+  .toast.warn    { border-color: var(--warn); }
+
+  /* ── EMPTY STATE ── */
+  .empty { text-align: center; padding: 3rem 1rem; color: var(--muted); }
+  .empty-icon { font-size: 2.5rem; margin-bottom: .75rem; }
+
+  /* ── SEARCH ── */
+  .search-bar {
+    display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem;
+  }
+  .search-input-wrap { position: relative; flex: 1; }
+  .search-input-wrap input { padding-left: 2.5rem; }
+  .search-icon { position: absolute; left: .85rem; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: .9rem; pointer-events: none; }
+
+  /* ── LOGOUT BTN ── */
+  .logout-btn {
+    display: flex; align-items: center; gap: .5rem;
+    background: none; border: none; color: var(--muted); cursor: pointer;
+    font-size: .8rem; padding: .4rem .6rem; border-radius: 6px;
+    margin-top: .5rem; width: 100%;
+  }
+  .logout-btn:hover { color: var(--danger); background: rgba(255,71,87,.08); }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeIn    { from { opacity:0 } to { opacity:1 } }
+  @keyframes fadeUp    { from { opacity:0; transform:translateY(20px) } to { opacity:1; transform:translateY(0) } }
+  @keyframes slideUp   { from { transform:translateY(30px); opacity:0 } to { transform:translateY(0); opacity:1 } }
+  @keyframes slideInRight { from { transform:translateX(40px); opacity:0 } to { transform:translateX(0); opacity:1 } }
+
+  /* ── RESP ── */
+  @media (max-width: 768px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .form-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── AUTH ─────────────────────────────────────────────────── -->
+<div id="auth-page">
+  <div class="auth-card">
+    <div class="auth-logo">⬡ CHEMKEEPER</div>
+    <div class="auth-title">Welcome back</div>
+    <div class="auth-sub">Sign in to access the record system</div>
+    <div style="display:flex;flex-direction:column;gap:1rem;">
+      <div class="form-group">
+        <label>USERNAME</label>
+        <input type="text" id="login-username" placeholder="admin" autocomplete="username" />
+      </div>
+      <div class="form-group">
+        <label>PASSWORD</label>
+        <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password" />
+      </div>
+      <button class="btn btn-primary" onclick="doLogin()" style="width:100%;justify-content:center;margin-top:.5rem;">
+        Sign In →
+      </button>
+      <p style="font-size:.8rem;color:var(--muted);text-align:center;">
+        Demo: username <code style="color:var(--accent)">admin</code> | password <code style="color:var(--accent)">Admin@123</code>
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ── APP ──────────────────────────────────────────────────── -->
+<div id="app">
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">⬡ CHEMKEEPER<span>Record System</span></div>
+    <nav class="nav">
+      <div class="nav-item active" data-page="dashboard">  <span class="icon">▦</span> Dashboard</div>
+      <div class="nav-item" data-page="inventory">         <span class="icon">⊞</span> Inventory</div>
+      <div class="nav-item" data-page="chemicals">         <span class="icon">⬡</span> Chemicals</div>
+      <div class="nav-item" data-page="transactions">      <span class="icon">⇄</span> Transactions</div>
+      <div class="nav-item" data-page="notifications">     <span class="icon">◎</span> Alerts <span id="nav-badge" style="background:var(--danger);color:#fff;border-radius:10px;font-size:.65rem;padding:1px 6px;margin-left:auto;display:none"></span></div>
+      <div class="nav-item" data-page="locations">         <span class="icon">⌖</span> Locations</div>
+      <div class="nav-item" data-page="history">           <span class="icon">◷</span> Audit Log</div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="user-avatar" id="sidebar-avatar">--</div>
+        <div class="user-info">
+          <div class="user-name" id="sidebar-name">Loading…</div>
+          <div class="user-role" id="sidebar-role">---</div>
+        </div>
+      </div>
+      <button class="logout-btn" onclick="logout()">⎋ Sign Out</button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="topbar">
+      <div class="topbar-title" id="topbar-title">Dashboard</div>
+      <button class="notif-btn" onclick="navigate('notifications')">
+        ◎
+        <span class="notif-badge" id="notif-badge" style="display:none"></span>
+      </button>
+    </div>
+    <div class="content">
+
+      <!-- DASHBOARD -->
+      <div class="page active" id="page-dashboard">
+        <div class="stats-grid" id="stats-grid">
+          <div class="stat-card"><div class="stat-label">Total Batches</div><div class="stat-value accent" id="stat-batches">—</div></div>
+          <div class="stat-card"><div class="stat-label">Total Chemicals</div><div class="stat-value accent" id="stat-chemicals">—</div></div>
+          <div class="stat-card"><div class="stat-label">Low Stock</div><div class="stat-value warn" id="stat-low">—</div></div>
+          <div class="stat-card"><div class="stat-label">Expiring Soon</div><div class="stat-value danger" id="stat-expiring">—</div></div>
+          <div class="stat-card"><div class="stat-label">Unread Alerts</div><div class="stat-value accent2" id="stat-alerts">—</div></div>
+          <div class="stat-card"><div class="stat-label">Transactions Today</div><div class="stat-value accent" id="stat-txtoday">—</div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;">
+          <div class="card">
+            <div class="card-header"><div class="card-title">⚠ Low Stock Items</div></div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Chemical</th><th>Qty</th><th>Reorder At</th></tr></thead>
+              <tbody id="dash-lowstock"></tbody>
+            </table></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">⏳ Expiring Soon</div></div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Chemical</th><th>Expires</th><th>Days Left</th></tr></thead>
+              <tbody id="dash-expiring"></tbody>
+            </table></div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:1.5rem;">
+          <div class="card-header"><div class="card-title">⇄ Recent Transactions</div></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Chemical</th><th>Type</th><th>Qty</th><th>By</th><th>Time</th></tr></thead>
+            <tbody id="dash-recent-tx"></tbody>
+          </table></div>
+        </div>
+      </div>
+
+      <!-- INVENTORY -->
+      <div class="page" id="page-inventory">
+        <div class="search-bar">
+          <div class="search-input-wrap">
+            <span class="search-icon">⌕</span>
+            <input type="text" id="inv-search" placeholder="Search chemical or batch…" oninput="filterTable('inv-table','inv-search')" />
+          </div>
+          <button class="btn btn-primary" onclick="openModal('modal-add-inventory')">+ Add Batch</button>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">⊞ Inventory Batches</div></div>
+          <div class="table-wrap"><table id="inv-table">
+            <thead><tr><th>#</th><th>Chemical</th><th>Formula</th><th>Quantity</th><th>Location</th><th>Expires</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="inv-tbody"></tbody>
+          </table></div>
+        </div>
+      </div>
+
+      <!-- CHEMICALS -->
+      <div class="page" id="page-chemicals">
+        <div class="search-bar">
+          <div class="search-input-wrap">
+            <span class="search-icon">⌕</span>
+            <input type="text" id="chem-search" placeholder="Search by name or CAS…" oninput="filterTable('chem-table','chem-search')" />
+          </div>
+          <button class="btn btn-primary" onclick="openModal('modal-add-chemical')">+ Add Chemical</button>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">⬡ Chemical Registry</div></div>
+          <div class="table-wrap"><table id="chem-table">
+            <thead><tr><th>Name</th><th>Formula</th><th>CAS</th><th>Hazard</th><th>Supplier</th><th>Actions</th></tr></thead>
+            <tbody id="chem-tbody"></tbody>
+          </table></div>
+        </div>
+      </div>
+
+      <!-- TRANSACTIONS -->
+      <div class="page" id="page-transactions">
+        <div class="search-bar">
+          <div class="search-input-wrap">
+            <span class="search-icon">⌕</span>
+            <input type="text" id="tx-search" placeholder="Search transactions…" oninput="filterTable('tx-table','tx-search')" />
+          </div>
+          <button class="btn btn-primary" onclick="openModal('modal-add-transaction')">+ Record Transaction</button>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">⇄ Transaction Log</div></div>
+          <div class="table-wrap"><table id="tx-table">
+            <thead><tr><th>Chemical</th><th>Type</th><th>Qty Changed</th><th>Recorded By</th><th>Notes</th><th>Time</th></tr></thead>
+            <tbody id="tx-tbody"></tbody>
+          </table></div>
+        </div>
+      </div>
+
+      <!-- NOTIFICATIONS -->
+      <div class="page" id="page-notifications">
+        <div style="display:flex;justify-content:flex-end;margin-bottom:1rem;">
+          <button class="btn btn-secondary" onclick="markAllRead()">✓ Mark All Read</button>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">◎ System Alerts</div></div>
+          <div id="notif-list" style="padding:0"></div>
+        </div>
+      </div>
+
+      <!-- LOCATIONS -->
+      <div class="page" id="page-locations">
+        <div style="display:flex;justify-content:flex-end;margin-bottom:1rem;">
+          <button class="btn btn-primary" onclick="openModal('modal-add-location')">+ Add Location</button>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">⌖ Storage Locations</div></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Room</th><th>Shelf</th><th>Temp Range (°C)</th><th>Description</th><th>Actions</th></tr></thead>
+            <tbody id="loc-tbody"></tbody>
+          </table></div>
+        </div>
+      </div>
+
+      <!-- AUDIT LOG -->
+      <div class="page" id="page-history">
+        <div class="card">
+          <div class="card-header"><div class="card-title">◷ Inventory History (Audit Trail)</div></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Chemical</th><th>Change Type</th><th>Old Qty</th><th>New Qty</th><th>Changed At</th></tr></thead>
+            <tbody id="hist-tbody"></tbody>
+          </table></div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </main>
+</div><!-- /layout -->
+</div><!-- /app -->
+
+<!-- ── MODALS ─────────────────────────────────────────────────── -->
+
+<!-- Add Chemical -->
+<div class="modal-overlay" id="modal-add-chemical">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">⬡ Add Chemical</div><button class="modal-close" onclick="closeModal('modal-add-chemical')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>CHEMICAL NAME *</label><input id="c-name" placeholder="Sodium Chloride" /></div>
+        <div class="form-group"><label>FORMULA</label><input id="c-formula" placeholder="NaCl" /></div>
+        <div class="form-group"><label>CAS NUMBER</label><input id="c-cas" placeholder="7647-14-5" /></div>
+        <div class="form-group"><label>HAZARD CLASS</label>
+          <select id="c-hazard">
+            <option value="none">None</option><option value="flammable">Flammable</option>
+            <option value="corrosive">Corrosive</option><option value="toxic">Toxic</option>
+            <option value="oxidizer">Oxidizer</option><option value="explosive">Explosive</option>
+            <option value="biological">Biological</option>
+          </select>
+        </div>
+        <div class="form-group"><label>SUPPLIER</label>
+          <select id="c-supplier"><option value="">— Select —</option></select>
+        </div>
+        <div class="form-group"><label>MSDS LINK</label><input id="c-msds" placeholder="https://…" /></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-add-chemical')">Cancel</button>
+      <button class="btn btn-primary" onclick="addChemical()">Save Chemical</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Inventory -->
+<div class="modal-overlay" id="modal-add-inventory">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">⊞ Add Batch</div><button class="modal-close" onclick="closeModal('modal-add-inventory')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>CHEMICAL *</label>
+          <select id="i-chemical"><option value="">— Select —</option></select>
+        </div>
+        <div class="form-group"><label>LOCATION *</label>
+          <select id="i-location"><option value="">— Select —</option></select>
+        </div>
+        <div class="form-group"><label>QUANTITY *</label><input type="number" id="i-qty" placeholder="500" /></div>
+        <div class="form-group"><label>UNIT</label>
+          <select id="i-unit">
+            <option value="g">g</option><option value="kg">kg</option>
+            <option value="mL">mL</option><option value="L">L</option>
+            <option value="mg">mg</option><option value="units">units</option>
+          </select>
+        </div>
+        <div class="form-group"><label>REORDER LEVEL</label><input type="number" id="i-reorder" placeholder="100" /></div>
+        <div class="form-group"><label>EXPIRY DATE</label><input type="date" id="i-expiry" /></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-add-inventory')">Cancel</button>
+      <button class="btn btn-primary" onclick="addInventory()">Add Batch</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Transaction -->
+<div class="modal-overlay" id="modal-add-transaction">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">⇄ Record Transaction</div><button class="modal-close" onclick="closeModal('modal-add-transaction')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>BATCH *</label>
+          <select id="t-batch"><option value="">— Select batch —</option></select>
+        </div>
+        <div class="form-group"><label>TYPE *</label>
+          <select id="t-type">
+            <option value="usage">Usage</option><option value="addition">Addition</option>
+            <option value="disposal">Disposal</option><option value="relocation">Relocation</option>
+            <option value="audit">Audit</option>
+          </select>
+        </div>
+        <div class="form-group"><label>QUANTITY *</label><input type="number" id="t-qty" placeholder="50" /></div>
+        <div class="form-group full"><label>NOTES</label><input id="t-notes" placeholder="Optional notes…" /></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-add-transaction')">Cancel</button>
+      <button class="btn btn-primary" onclick="addTransaction()">Record</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Location -->
+<div class="modal-overlay" id="modal-add-location">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">⌖ Add Location</div><button class="modal-close" onclick="closeModal('modal-add-location')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>ROOM NUMBER *</label><input id="l-room" placeholder="LAB-101" /></div>
+        <div class="form-group"><label>SHELF</label><input id="l-shelf" placeholder="A1" /></div>
+        <div class="form-group"><label>MIN TEMP (°C)</label><input type="number" id="l-tmin" placeholder="15" /></div>
+        <div class="form-group"><label>MAX TEMP (°C)</label><input type="number" id="l-tmax" placeholder="25" /></div>
+        <div class="form-group full"><label>DESCRIPTION</label><input id="l-desc" placeholder="General reagents cabinet" /></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-add-location')">Cancel</button>
+      <button class="btn btn-primary" onclick="addLocation()">Save Location</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div id="toast-container"></div>
+
+<script>
+const API = 'http://localhost:5000/api';
+let token = localStorage.getItem('ck_token');
+let currentUser = JSON.parse(localStorage.getItem('ck_user') || 'null');
+
+// ── AUTH ─────────────────────────────────────────────────────
+async function doLogin() {
+  const username = document.getElementById('login-username').value.trim();
+  const password = document.getElementById('login-password').value;
+  if (!username || !password) return toast('Enter username and password', 'warn');
+  try {
+    const res = await fetch(`${API}/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+    if (!res.ok) return toast(data.error || 'Login failed', 'error');
+    token = data.token;
+    currentUser = data.user;
+    localStorage.setItem('ck_token', token);
+    localStorage.setItem('ck_user', JSON.stringify(currentUser));
+    bootApp();
+  } catch { toast('Cannot reach server. Is it running?', 'error'); }
+}
+
+function logout() {
+  localStorage.removeItem('ck_token');
+  localStorage.removeItem('ck_user');
+  location.reload();
+}
+
+document.getElementById('login-password').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+
+// ── BOOT ─────────────────────────────────────────────────────
+function bootApp() {
+  document.getElementById('auth-page').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('sidebar-name').textContent = currentUser.full_name;
+  document.getElementById('sidebar-role').textContent = currentUser.role;
+  document.getElementById('sidebar-avatar').textContent = currentUser.full_name.slice(0,2).toUpperCase();
+  setupNav();
+  loadDashboard();
+  loadNotifCount();
+  setInterval(loadNotifCount, 30000);
+}
+
+if (token && currentUser) bootApp();
+
+// ── NAVIGATION ───────────────────────────────────────────────
+const pageTitles = { dashboard:'Dashboard', inventory:'Inventory', chemicals:'Chemical Registry', transactions:'Transactions', notifications:'Alerts & Notifications', locations:'Storage Locations', history:'Audit Log' };
+
+function setupNav() {
+  document.querySelectorAll('.nav-item').forEach(item => {
+    item.addEventListener('click', () => navigate(item.dataset.page));
+  });
+}
+
+function navigate(page) {
+  document.querySelectorAll('.nav-item').forEach(i => i.classList.toggle('active', i.dataset.page === page));
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === `page-${page}`));
+  document.getElementById('topbar-title').textContent = pageTitles[page] || page;
+  if (page === 'dashboard')     loadDashboard();
+  if (page === 'inventory')     loadInventory();
+  if (page === 'chemicals')     loadChemicals();
+  if (page === 'transactions')  loadTransactions();
+  if (page === 'notifications') loadNotifications();
+  if (page === 'locations')     loadLocations();
+  if (page === 'history')       loadHistory();
+}
+
+// ── API HELPER ───────────────────────────────────────────────
+async function api(path, method = 'GET', body = null) {
+  const opts = { method, headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(`${API}${path}`, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+
+// ── DASHBOARD ────────────────────────────────────────────────
+async function loadDashboard() {
+  try {
+    const d = await api('/dashboard');
+    const t = d.totals;
+    document.getElementById('stat-batches').textContent   = t.total_batches;
+    document.getElementById('stat-chemicals').textContent = t.total_chemicals;
+    document.getElementById('stat-low').textContent       = t.low_stock_count;
+    document.getElementById('stat-expiring').textContent  = t.expiring_soon_count;
+    document.getElementById('stat-alerts').textContent    = t.unread_notifications;
+    document.getElementById('stat-txtoday').textContent   = t.transactions_today;
+
+    const lowStock = await api('/inventory/low-stock');
+    const lsBody = document.getElementById('dash-lowstock');
+    lsBody.innerHTML = lowStock.length ? lowStock.map(r => `
+      <tr><td>${r.chemical_name}</td>
+          <td><span class="badge badge-low">${r.quantity} ${r.unit}</span></td>
+          <td style="color:var(--muted)">${r.reorder_level} ${r.unit}</td></tr>`).join('') :
+      '<tr><td colspan="3" class="empty">✓ All stocked</td></tr>';
+
+    const expiring = await api('/inventory/expiring-soon');
+    const expBody = document.getElementById('dash-expiring');
+    expBody.innerHTML = expiring.length ? expiring.map(r => {
+      const days = Math.ceil((new Date(r.expiry_date) - new Date()) / 86400000);
+      return `<tr><td>${r.chemical_name}</td>
+              <td>${fmtDate(r.expiry_date)}</td>
+              <td><span class="badge ${days <= 7 ? 'badge-danger' : 'badge-low'}">${days}d</span></td></tr>`;
+    }).join('') : '<tr><td colspan="3" class="empty">✓ None expiring</td></tr>';
+
+    const recentBody = document.getElementById('dash-recent-tx');
+    recentBody.innerHTML = d.recentTx.length ? d.recentTx.map(r => `
+      <tr><td>${r.chemical_name}</td>
+          <td><span class="badge badge-info">${r.transaction_type}</span></td>
+          <td>${r.quantity_changed}</td>
+          <td>${r.full_name}</td>
+          <td style="color:var(--muted)">${fmtDate(r.created_at)}</td></tr>`).join('') :
+      '<tr><td colspan="5" class="empty">No transactions yet</td></tr>';
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+// ── INVENTORY ────────────────────────────────────────────────
+async function loadInventory() {
+  try {
+    const rows = await api('/inventory');
+    const tbody = document.getElementById('inv-tbody');
+    tbody.innerHTML = rows.map(r => {
+      const status = r.is_expired ? `<span class="badge badge-danger">EXPIRED</span>`
+                   : r.is_low_stock ? `<span class="badge badge-low">LOW STOCK</span>`
+                   : `<span class="badge badge-ok">OK</span>`;
+      return `<tr>
+        <td style="font-family:var(--font-mono);color:var(--muted)">#${r.batch_id}</td>
+        <td><strong>${r.chemical_name}</strong></td>
+        <td style="color:var(--muted);font-family:var(--font-mono)">${r.formula || '—'}</td>
+        <td>${r.quantity} ${r.unit}</td>
+        <td>${r.room_number} / ${r.shelf}</td>
+        <td>${r.expiry_date ? fmtDate(r.expiry_date) : '—'}</td>
+        <td>${status}</td>
+        <td><button class="btn btn-sm btn-secondary" onclick="openTxForBatch(${r.batch_id},'${r.chemical_name}')">Use/Add</button></td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="8" class="empty"><div class="empty-icon">⊞</div>No batches found</td></tr>';
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+async function addInventory() {
+  const chemical_id = document.getElementById('i-chemical').value;
+  const location_id = document.getElementById('i-location').value;
+  const quantity    = parseFloat(document.getElementById('i-qty').value);
+  const unit        = document.getElementById('i-unit').value;
+  const reorder_level = parseFloat(document.getElementById('i-reorder').value) || 100;
+  const expiry_date = document.getElementById('i-expiry').value || null;
+  if (!chemical_id || !location_id || isNaN(quantity)) return toast('Fill required fields', 'warn');
+  try {
+    await api('/inventory', 'POST', { chemical_id, location_id, quantity, unit, reorder_level, expiry_date });
+    toast('Batch added ✓', 'success');
+    closeModal('modal-add-inventory');
+    loadInventory();
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+// ── CHEMICALS ────────────────────────────────────────────────
+async function loadChemicals() {
+  try {
+    const rows = await api('/chemicals');
+    const tbody = document.getElementById('chem-tbody');
+    tbody.innerHTML = rows.map(r => `
+      <tr>
+        <td><strong>${r.name}</strong></td>
+        <td style="font-family:var(--font-mono);color:var(--muted)">${r.formula || '—'}</td>
+        <td style="font-family:var(--font-mono);font-size:.75rem">${r.cas_number || '—'}</td>
+        <td><span class="badge badge-${r.hazard_class}">${r.hazard_class}</span></td>
+        <td>${r.supplier_name || '—'}</td>
+        <td>
+          ${r.msds_link ? `<a href="${r.msds_link}" target="_blank" class="btn btn-sm btn-secondary">MSDS</a>` : ''}
+          <button class="btn btn-sm btn-danger" onclick="deleteChemical(${r.chemical_id})">✕</button>
+        </td>
+      </tr>`).join('') || '<tr><td colspan="6" class="empty"><div class="empty-icon">⬡</div>No chemicals registered</td></tr>';
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+async function addChemical() {
+  const name = document.getElementById('c-name').value.trim();
+  if (!name) return toast('Chemical name required', 'warn');
+  const body = {
+    name, formula: document.getElementById('c-formula').value,
+    cas_number: document.getElementById('c-cas').value,
+    hazard_class: document.getElementById('c-hazard').value,
+    supplier_id: document.getElementById('c-supplier').value || null,
+    msds_link: document.getElementById('c-msds').value
+  };
+  try {
+    await api('/chemicals', 'POST', body);
+    toast('Chemical added ✓', 'success');
+    closeModal('modal-add-chemical');
+    loadChemicals();
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+async function deleteChemical(id) {
+  if (!confirm('Delete this chemical and all its inventory?')) return;
+  try { await api(`/chemicals/${id}`, 'DELETE'); toast('Deleted', 'success'); loadChemicals(); }
+  catch (e) { toast(e.message, 'error'); }
+}
+
+// ── TRANSACTIONS ─────────────────────────────────────────────
+async function loadTransactions() {
+  try {
+    const rows = await api('/transactions');
+    const tbody = document.getElementById('tx-tbody');
+    tbody.innerHTML = rows.map(r => `
+      <tr>
+        <td>${r.chemical_name}</td>
+        <td><span class="badge badge-info">${r.transaction_type}</span></td>
+        <td style="font-family:var(--font-mono)">${r.quantity_changed}</td>
+        <td>${r.user_name}</td>
+        <td style="color:var(--muted)">${r.notes || '—'}</td>
+        <td style="color:var(--muted);font-size:.8rem">${fmtDateTime(r.created_at)}</td>
+      </tr>`).join('') || '<tr><td colspan="6" class="empty">No transactions yet</td></tr>';
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+async function addTransaction() {
+  const batch_id = document.getElementById('t-batch').value;
+  const transaction_type = document.getElementById('t-type').value;
+  const quantity_changed = parseFloat(document.getElementById('t-qty').value);
+  const notes = document.getElementById('t-notes').value;
+  if (!batch_id || isNaN(quantity_changed)) return toast('Fill required fields', 'warn');
+  try {
+    const res = await api('/transactions', 'POST', { batch_id, transaction_type, quantity_changed, notes });
+    toast(`Recorded. New qty: ${res.new_quantity} ✓`, 'success');
+    closeModal('modal-add-transaction');
+    loadTransactions();
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+function openTxForBatch(batch_id, name) {
+  openModal('modal-add-transaction');
+  setTimeout(() => {
+    const sel = document.getElementById('t-batch');
+    for (const opt of sel.options) { if (opt.value == batch_id) { opt.selected = true; break; } }
+  }, 100);
+}
+
+// ── NOTIFICATIONS ────────────────────────────────────────────
+async function loadNotifCount() {
+  try {
+    const { count } = await api('/notifications/unread-count');
+    const badge = document.getElementById('notif-badge');
+    const navBadge = document.getElementById('nav-badge');
+    if (count > 0) {
+      badge.textContent = count; badge.style.display = 'flex';
+      navBadge.textContent = count; navBadge.style.display = 'inline';
+    } else {
+      badge.style.display = 'none'; navBadge.style.display = 'none';
+    }
+  } catch {}
+}
+
+async function loadNotifications() {
+  try {
+    const rows = await api('/notifications');
+    const list = document.getElementById('notif-list');
+    list.innerHTML = rows.length ? rows.map(r => `
+      <div style="display:flex;align-items:flex-start;gap:1rem;padding:1rem 1.5rem;border-bottom:1px solid var(--border);${r.is_read ? 'opacity:.5' : ''}">
+        <span style="font-size:1.2rem">${r.type === 'low_stock' ? '⚠' : r.type === 'expiry' ? '⏳' : '◎'}</span>
+        <div style="flex:1">
+          <span class="badge ${r.type === 'expiry' ? 'badge-warn' : 'badge-danger'}" style="margin-bottom:.4rem">${r.type.replace('_',' ').toUpperCase()}</span>
+          <p style="font-size:.875rem;margin-top:.3rem">${r.message}</p>
+          <p style="font-size:.75rem;color:var(--muted);margin-top:.25rem">${fmtDateTime(r.created_at)}</p>
+        </div>
+        ${!r.is_read ? `<button class="btn btn-sm btn-secondary" onclick="markRead(${r.notification_id})">✓</button>` : ''}
+      </div>`).join('') :
+      '<div class="empty"><div class="empty-icon">◎</div><p>No alerts</p></div>';
+    loadNotifCount();
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+async function markRead(id) {
+  await api(`/notifications/${id}/read`, 'PATCH');
+  loadNotifications();
+}
+async function markAllRead() {
+  await api('/notifications/read-all', 'PATCH');
+  loadNotifications();
+  toast('All cleared ✓', 'success');
+}
+
+// ── LOCATIONS ────────────────────────────────────────────────
+async function loadLocations() {
+  try {
+    const rows = await api('/locations');
+    const tbody = document.getElementById('loc-tbody');
+    tbody.innerHTML = rows.map(r => `
+      <tr>
+        <td><strong>${r.room_number}</strong></td>
+        <td>${r.shelf || '—'}</td>
+        <td style="font-family:var(--font-mono)">${r.required_temp_min ?? '—'} – ${r.required_temp_max ?? '—'}</td>
+        <td style="color:var(--muted)">${r.description || '—'}</td>
+        <td><button class="btn btn-sm btn-danger" onclick="deleteLoc(${r.location_id})">✕</button></td>
+      </tr>`).join('') || '<tr><td colspan="5" class="empty">No locations</td></tr>';
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+async function addLocation() {
+  const room_number = document.getElementById('l-room').value.trim();
+  if (!room_number) return toast('Room number required', 'warn');
+  try {
+    await api('/locations', 'POST', {
+      room_number, shelf: document.getElementById('l-shelf').value,
+      required_temp_min: document.getElementById('l-tmin').value || null,
+      required_temp_max: document.getElementById('l-tmax').value || null,
+      description: document.getElementById('l-desc').value
+    });
+    toast('Location added ✓', 'success');
+    closeModal('modal-add-location');
+    loadLocations();
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+async function deleteLoc(id) {
+  if (!confirm('Delete this location?')) return;
+  try { await api(`/locations/${id}`, 'DELETE'); toast('Deleted', 'success'); loadLocations(); }
+  catch (e) { toast(e.message, 'error'); }
+}
+
+// ── HISTORY ──────────────────────────────────────────────────
+async function loadHistory() {
+  try {
+    const rows = await api('/history');
+    const tbody = document.getElementById('hist-tbody');
+    tbody.innerHTML = rows.map(r => `
+      <tr>
+        <td>${r.chemical_name || '—'}</td>
+        <td><span class="badge badge-info">${r.change_type}</span></td>
+        <td style="font-family:var(--font-mono)">${r.old_quantity ?? '—'}</td>
+        <td style="font-family:var(--font-mono)">${r.new_quantity ?? '—'}</td>
+        <td style="color:var(--muted);font-size:.8rem">${fmtDateTime(r.changed_at)}</td>
+      </tr>`).join('') || '<tr><td colspan="5" class="empty">No history yet</td></tr>';
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+// ── MODAL HELPERS ────────────────────────────────────────────
+async function openModal(id) {
+  // populate dropdowns
+  if (id === 'modal-add-inventory' || id === 'modal-add-transaction' || id === 'modal-add-chemical') {
+    if (id === 'modal-add-chemical') {
+      const sups = await api('/suppliers');
+      const sel = document.getElementById('c-supplier');
+      sel.innerHTML = '<option value="">— None —</option>' + sups.map(s => `<option value="${s.supplier_id}">${s.name}</option>`).join('');
+    }
+    if (id === 'modal-add-inventory') {
+      const [chems, locs] = await Promise.all([api('/chemicals'), api('/locations')]);
+      document.getElementById('i-chemical').innerHTML = '<option value="">— Select —</option>' + chems.map(c => `<option value="${c.chemical_id}">${c.name}</option>`).join('');
+      document.getElementById('i-location').innerHTML = '<option value="">— Select —</option>' + locs.map(l => `<option value="${l.location_id}">${l.room_number} / ${l.shelf}</option>`).join('');
+    }
+    if (id === 'modal-add-transaction') {
+      const inv = await api('/inventory');
+      document.getElementById('t-batch').innerHTML = '<option value="">— Select batch —</option>' + inv.map(i => `<option value="${i.batch_id}">#${i.batch_id} — ${i.chemical_name} (${i.quantity} ${i.unit})</option>`).join('');
+    }
+  }
+  document.getElementById(id).classList.add('open');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+document.querySelectorAll('.modal-overlay').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); });
+});
+
+// ── SEARCH FILTER ────────────────────────────────────────────
+function filterTable(tableId, inputId) {
+  const q = document.getElementById(inputId).value.toLowerCase();
+  document.querySelectorAll(`#${tableId} tbody tr`).forEach(tr => {
+    tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
+// ── TOAST ────────────────────────────────────────────────────
+function toast(msg, type = 'success') {
+  const icons = { success:'✓', error:'✕', warn:'⚠' };
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span>${icons[type] || '◎'}</span><span>${msg}</span>`;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+// ── FORMATTERS ───────────────────────────────────────────────
+function fmtDate(d)     { return d ? new Date(d).toLocaleDateString('en-IN') : '—'; }
+function fmtDateTime(d) { return d ? new Date(d).toLocaleString('en-IN', { dateStyle:'short', timeStyle:'short' }) : '—'; }
+</script>
+</body>
+</html>
